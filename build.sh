@@ -16,6 +16,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT:-/tmp/ibsari-build}"
 BT="$ANDROID_HOME/build-tools/36.0.0"
 AJ="$ANDROID_HOME/platforms/android-36/android.jar"
+INC="${LLAMA_INCLUDE:-$LLAMA_HEX_DIR/include}"
+[ -d "$INC" ] || INC="$LLAMA_DIR/include"
 CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
 NM="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
 READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
@@ -25,7 +27,7 @@ mkdir -p "$OUT"/{classes,dex,stage/lib/arm64-v8a,dist}
 echo "== 1. JNI wrapper (arm64, 16 KB pages) =="
 "$CXX" -shared -fPIC -O2 -std=c++17 -static-libstdc++ -Wno-deprecated-declarations \
   -Wl,-z,max-page-size=16384 \
-  -I"$LLAMA_DIR/include" "$HERE/app/jni/ibsari_jni.cpp" \
+  -I"$INC" "$HERE/app/jni/ibsari_jni.cpp" \
   -o "$OUT/stage/lib/arm64-v8a/libibsari.so" \
   -L"$LLAMA_DIR/lib" -lllama -lmtmd -llog -ldl
 
