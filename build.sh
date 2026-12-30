@@ -16,6 +16,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT:-/tmp/ibsari-build}"
 BT="$ANDROID_HOME/build-tools/36.0.0"
 AJ="$ANDROID_HOME/platforms/android-36/android.jar"
+LIBDIR="$LLAMA_DIR/lib"; [ -d "$LIBDIR" ] || LIBDIR="$LLAMA_DIR"
+LIBDIR_HEX="$LLAMA_HEX_DIR/lib"; [ -d "$LIBDIR_HEX" ] || LIBDIR_HEX="$LLAMA_HEX_DIR"
 INC="${LLAMA_INCLUDE:-$LLAMA_HEX_DIR/include}"
 [ -d "$INC" ] || INC="$LLAMA_DIR/include"
 CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
@@ -29,7 +31,7 @@ echo "== 1. JNI wrapper (arm64, 16 KB pages) =="
   -Wl,-z,max-page-size=16384 \
   -I"$INC" "$HERE/app/jni/ibsari_jni.cpp" \
   -o "$OUT/stage/lib/arm64-v8a/libibsari.so" \
-  -L"$LLAMA_DIR/lib" -lllama -lmtmd -llog -ldl
+  -L"$LIBDIR" -lllama -lmtmd -llog -ldl
 
 EXPORTS=$("$NM" -D --defined-only "$OUT/stage/lib/arm64-v8a/libibsari.so" | grep -c 'Java_com_hasanbelal_ibsari')
 if [ "$EXPORTS" -ne 9 ]; then
@@ -44,11 +46,10 @@ javac -encoding UTF-8 -source 8 -target 8 -nowarn -classpath "$AJ" -d "$OUT/clas
 "$BT/d8" --lib "$AJ" --min-api 24 --output "$OUT/dex" "$OUT"/classes/com/hasanbelal/ibsari/*.class
 
 echo "== 3. native libs =="
-cp "$LLAMA_DIR"/lib/libllama.so "$LLAMA_DIR"/lib/libmtmd.so \
-   "$LLAMA_DIR"/lib/libggml.so "$LLAMA_DIR"/lib/libggml-base.so \
-   "$LLAMA_DIR"/lib/libggml-cpu-android_*.so "$OUT/stage/lib/arm64-v8a/"
-cp "$LLAMA_HEX_DIR"/lib/libggml-hexagon.so "$LLAMA_HEX_DIR"/lib/libggml-htp-v73.so \
-   "$LLAMA_HEX_DIR"/lib/libggml-htp-v75.so "$LLAMA_HEX_DIR"/lib/libggml-htp-v79.so \
+cp "$LIBDIR"/libllama.so "$LIBDIR"/libmtmd.so "$LIBDIR"/libggml.so "$LIBDIR"/libggml-base.so \
+   "$LIBDIR"/libggml-cpu-android_*.so "$OUT/stage/lib/arm64-v8a/"
+cp "$LIBDIR_HEX"/libggml-hexagon.so "$LIBDIR_HEX"/libggml-htp-v73.so \
+   "$LIBDIR_HEX"/libggml-htp-v75.so "$LIBDIR_HEX"/libggml-htp-v79.so \
    "$OUT/stage/lib/arm64-v8a/"
 cp "$OUT/dex/classes.dex" "$OUT/stage/"
 
