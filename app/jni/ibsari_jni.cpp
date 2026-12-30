@@ -166,6 +166,18 @@ static std::string describe_with(mtmd_context * mctx, const unsigned char * data
         return std::string();
     }
 
+    // What the model actually received, and how many image tokens it became. Measured, per frame.
+    uint32_t inx = mtmd_bitmap_get_nx(bm);
+    uint32_t iny = mtmd_bitmap_get_ny(bm);
+    int itok = 0;
+    for (size_t ci = 0; ci < mtmd_input_chunks_size(chunks); ci++) {
+        const mtmd_input_chunk * ch = mtmd_input_chunks_get(chunks, ci);
+        if (ch && mtmd_input_chunk_get_type(ch) == MTMD_INPUT_CHUNK_TYPE_IMAGE) {
+            itok += (int) mtmd_input_chunk_get_n_tokens(ch);
+        }
+    }
+    buf_linef("img=%ux%u tokens=%d", inx, iny, itok);
+
     llama_memory_clear(llama_get_memory(g_ctx), true);
     llama_pos n_past = 0;
     rc = mtmd_helper_eval_chunks(mctx, g_ctx, chunks, n_past, 0, (int32_t) 512, true, &n_past);
@@ -199,7 +211,8 @@ static std::string describe_with(mtmd_context * mctx, const unsigned char * data
     double t3 = now_ms();
 
     if (stats && stats_sz) {
-        snprintf(stats, stats_sz, "enc=%.0f pre=%.0f gen=%.0f tok=%d", t1 - t0, t2 - t1, t3 - t2, ntok);
+        snprintf(stats, stats_sz, "enc=%.0f pre=%.0f gen=%.0f tok=%d img=%ux%u tokens=%d",
+                 t1 - t0, t2 - t1, t3 - t2, ntok, inx, iny, itok);
     }
     llama_sampler_free(smpl);
     mtmd_input_chunks_free(chunks);

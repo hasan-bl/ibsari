@@ -527,12 +527,15 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         StreamConfigurationMap map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         Size[] sizes = map.getOutputSizes(ImageFormat.YUV_420_888);
         if (sizes == null || sizes.length == 0) return new Size(640, 480);
+        // Fixed comparison size: the supported size whose long edge is closest to 512, 4:3 preferred.
         Size best = null;
+        double bestScore = Double.MAX_VALUE;
         for (Size s : sizes) {
-            long px = (long) s.getWidth() * s.getHeight();
-            if (s.getWidth() <= 800 && s.getHeight() <= 800) {
-                if (best == null || px > (long) best.getWidth() * best.getHeight()) best = s;
-            }
+            int lng = Math.max(s.getWidth(), s.getHeight());
+            int sht = Math.min(s.getWidth(), s.getHeight());
+            double ar = (double) lng / (double) sht;
+            double score = Math.abs(lng - 512) * 10.0 + Math.abs(ar - 4.0 / 3.0) * 100.0;
+            if (score < bestScore) { bestScore = score; best = s; }
         }
         if (best != null) return best;
         Arrays.sort(sizes, Comparator.comparingLong(s -> (long) s.getWidth() * s.getHeight()));
