@@ -10,6 +10,8 @@
 #include <cstdlib>
 #include <cstdarg>
 #include <dlfcn.h>
+#include <dirent.h>
+#include <errno.h>
 #include <sys/stat.h>
 #include <chrono>
 
@@ -243,6 +245,57 @@ Java_com_hasanbelal_ibsari_MainActivity_nativeInit(JNIEnv * env, jclass, jstring
     if (ggml_backend_dev_count() > 0) {
         const char * nm = ggml_backend_dev_name(ggml_backend_dev_get(0));
         if (nm && nm[0]) snprintf(g_backend, sizeof(g_backend), "%s", nm);
+    }
+
+    // 1b. The HTP driver loads libcdsprpc.so by name, and an app's linker namespace does not
+    //     search /vendor/lib64, so that dlopen fails with "not found". Try the absolute paths the
+    //     system uses, log every result, and keep the first handle open with RTLD_GLOBAL so the
+    //     later by-name dlopen inside libggml-hexagon.so can find it already loaded.
+    if (!ld.empty()) {
+        static void * g_rpc_handle = nullptr;
+        const char * rpc_paths[] = {
+            "/vendor/lib64/libcdsprpc.so",
+            "/vendor/lib64/hw/libcdsprpc.so",
+            "/system/lib64/libcdsprpc.so",
+            "/vendor/lib/libcdsprpc.so",
+            nullptr
+        };
+        for (int i = 0; rpc_paths[i]; i++) {
+            struct stat rs;
+            if (stat(rpc_paths[i], &rs) == 0) {
+                buf_linef("rpc stat %s ok size=%ld", rpc_paths[i], (long) rs.st_size);
+            } else {
+                buf_linef("rpc stat %s fail errno=%d", rpc_paths[i], errno);
+            }
+            void * rh = dlopen(rpc_paths[i], RTLD_NOW | RTLD_GLOBAL);
+            if (rh) {
+                buf_linef("rpc dlopen %s OK", rpc_paths[i]);
+                if (!g_rpc_handle) g_rpc_handle = rh;
+            } else {
+                const char * e = dlerror();
+                buf_linef("rpc dlopen %s fail: %s", rpc_paths[i], e ? e : "?");
+            }
+        }
+        DIR * vd = opendir("/vendor/lib64");
+        if (!vd) {
+            buf_linef("vendor lib64 opendir fail errno=%d", errno);
+        } else {
+            int n = 0, m = 0;
+            struct dirent * de;
+            while ((de = readdir(vd))) {
+                n++;
+                if (strstr(de->d_name, "rpc")) { m++; buf_linef("vendor lib64 entry %s", de->d_name); }
+            }
+            closedir(vd);
+            buf_linef("vendor lib64 entries=%d rpc_matches=%d", n, m);
+        }
+        void * nb = dlopen("libcdsprpc.so", RTLD_NOW | RTLD_GLOBAL);
+        if (nb) {
+            buf_linef("rpc by-name dlopen OK");
+        } else {
+            const char * e = dlerror();
+            buf_linef("rpc by-name dlopen fail: %s", e ? e : "?");
+        }
     }
 
     // 2. Hexagon is not a dl plugin: the release .so exports ggml_backend_hexagon_reg but not
