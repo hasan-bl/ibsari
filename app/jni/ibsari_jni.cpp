@@ -21,6 +21,12 @@
 #include "mtmd.h"
 #include "mtmd-helper.h"
 
+// Hexagon (HTP) probe. 0 = off: the app starts on CPU with no device scan and no delay.
+// The code below is kept intact on purpose, see docs/hexagon-findings.md for why it is off.
+#ifndef IBSARI_HEX_PROBE
+#define IBSARI_HEX_PROBE 0
+#endif
+
 #define TAG "IBSARI"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
@@ -247,6 +253,8 @@ Java_com_hasanbelal_ibsari_MainActivity_nativeInit(JNIEnv * env, jclass, jstring
         if (nm && nm[0]) snprintf(g_backend, sizeof(g_backend), "%s", nm);
     }
 
+    // ---- Hexagon probe: disabled at build time (IBSARI_HEX_PROBE 0) ----
+#if IBSARI_HEX_PROBE
     // 1b. The HTP driver loads libcdsprpc.so by name, and an app's linker namespace does not
     //     search /vendor/lib64, so that dlopen fails with "not found". Try the absolute paths the
     //     system uses, log every result, and keep the first handle open with RTLD_GLOBAL so the
@@ -360,6 +368,10 @@ Java_com_hasanbelal_ibsari_MainActivity_nativeInit(JNIEnv * env, jclass, jstring
     } else {
         buf_linef("hex not registered, skipping session probe");
     }
+
+#else
+    buf_linef("hex probe disabled at build time, starting on CPU");
+#endif
 
     llama_model_params mparams = llama_model_default_params();
     mparams.n_gpu_layers = 0;
